@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Dashboard Penjual",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/server.mjs",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "VEHICLE_PORT": "8001"
+      },
+      "console": "internalConsole",
+      "serverReadyAction": {
+        "pattern": "Katalog tersedia di (http://127\\.0\\.0\\.1:[0-9]+)",
+        "uriFormat": "%s/?mode=penjual",
+        "action": "openExternally"
+      }
+    }
+  ]
+}

@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Katalog Kendaraan | Garasi Kota</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/catalog.js" defer></script>
+  </head>
+  <body>
+    <div id="site-loading" class="site-loading" role="status">
+      <div class="wordmark">Garasi <span>Kota</span></div>
+      <span class="loading-message">Memuat Garasi Kota…</span>
+    </div>
+    <noscript><style>#site-loading { display: none; }</style></noscript>
+    <div id="garage-backdrop" class="garage-backdrop" aria-hidden="true"></div>
+    <header class="masthead">
+      <div class="masthead-inner">
+        <a class="wordmark" href="/" aria-label="Garasi Kota, katalog kendaraan">Garasi <span>Kota</span></a>
+        <a id="seller-link" class="nav-link" href="/?mode=penjual"
+          >Dashboard penjual</a
+        >
+        <form id="catalog-search" class="navbar-search" role="search" aria-label="Pencarian cepat kendaraan" hidden>
+          <span class="navbar-search-icon" aria-hidden="true"></span>
+          <input id="navbar-query" type="search" aria-label="Cari kendaraan" placeholder="Cari mobil atau motor idaman" />
+        </form>
+        <div id="seller-actions" class="actions" hidden>
+          <button id="add" class="primary" hidden disabled>Pasang iklan</button>
+          <button id="logout" type="button">Keluar</button>
+          <button id="purchase-history" type="button" hidden>Pembelian &amp; janji temu</button>
+          <span id="auth-error" role="status"></span>
+        </div>
+      </div>
+    </header>
+    <main id="workspace" hidden>
+      <nav
+        id="seller-nav"
+        class="seller-nav"
+        aria-label="Navigasi penjual"
+        hidden
+      >
+        <a href="#overview" aria-current="location"
+          ><span aria-hidden="true">▦</span> Ringkasan</a
+        >
+        <a href="#results-title"
+          ><span aria-hidden="true">▤</span> Kelola iklan</a
+        >
+      </nav>
+      <div class="workspace-content">
+        <div class="intro">
+          <div class="showroom-rpm" aria-hidden="true">
+            <span class="rpm-number" style="--rpm-x: 8%; --rpm-y: 12%">0</span>
+            <span class="rpm-number" style="--rpm-x: 35%; --rpm-y: 18%">2</span>
+            <span class="rpm-number" style="--rpm-x: 60%; --rpm-y: 30%">4</span>
+            <span class="rpm-number" style="--rpm-x: 78%; --rpm-y: 50%">6</span>
+            <span class="rpm-number" style="--rpm-x: 86%; --rpm-y: 79%">8</span>
+            <span class="rpm-caption">RPM × 1000</span>
+            <span class="rpm-needle"></span>
+            <span class="rpm-hub"></span>
+          </div>
+          <div class="intro-main">
+          <h1 id="overview">Katalog kendaraan</h1>
+          <p id="intro-copy">Jelajahi iklan mobil dan motor baru atau bekas.</p>
+          <div class="showroom-nav" aria-label="Jelajahi kategori" role="group">
+            <button type="button" data-category="Mobil" aria-pressed="false">Lihat mobil</button>
+            <button type="button" data-category="Motor" aria-pressed="false">Lihat motor</button>
+          </div>
+          </div>
+          <section id="showroom-slider" aria-label="Galeri kendaraan unggulan" hidden>
+            <button id="showroom-feature" type="button">
+              <img width="640" height="400" alt="" fetchpriority="high" />
+              <span id="showroom-feature-name"></span>
+            </button>
+            <div class="showroom-controls" id="showroom-controls" hidden>
+              <button id="showroom-prev" type="button" aria-label="Slide sebelumnya">‹</button>
+              <span id="showroom-position" role="status"></span>
+              <button id="showroom-next" type="button" aria-label="Slide berikutnya">›</button>
+            </div>
+          </section>
+          <dl id="inventory" class="inventory" hidden>
+            <div>
+              <dt>Total iklan</dt>
+              <dd id="total-count">—</dd>
+            </div>
+            <div>
+              <dt>Mobil</dt>
+              <dd id="car-count">—</dd>
+            </div>
+            <div>
+              <dt>Motor</dt>
+              <dd id="motorcycle-count">—</dd>
+            </div>
+          </dl>
+        </div>
+        <section
+          id="stock"
+          class="stock"
+          aria-label="Inventaris berdasarkan kondisi"
+          hidden
+        >
+          <button class="stock-card" type="button" data-stock="Baru" disabled>
+            <span>Kendaraan baru</span>
+            <strong id="new-count">—</strong>
+            <span>Lihat iklan baru</span>
+          </button>
+          <button class="stock-card" type="button" data-stock="Bekas" disabled>
+            <span>Kendaraan bekas</span>
+            <strong id="used-count">—</strong>
+            <span>Lihat iklan bekas</span>
+          </button>
+        </section>
+        <div class="catalog">
+          <section class="filters" aria-labelledby="filters-title">
+            <h2 id="filters-title">Filter kendaraan</h2>
+            <label class="seller-search"
+              >Pencarian
+              <input
+                type="search"
+                id="query"
+                placeholder="Merek, model, atau kota"
+            /></label>
+            <label
+              >Kategori
+              <select id="category">
+                <option value="">Semua kategori</option>
+                <option>Mobil</option>
+                <option>Motor</option>
+              </select></label
+            >
+            <label
+              >Kondisi
+              <select id="condition">
+                <option value="">Semua kondisi</option>
+                <option>Baru</option>
+                <option>Bekas</option>
+              </select></label
+            >
+            <label class="customer-year-filter">Tahun kendaraan
+              <select id="filter-year"><option value="">Semua tahun</option></select>
+            </label>
+            <button id="reset" type="button" disabled>Reset filter</button>
+          </section>
+          <section class="results" aria-labelledby="results-title">
+            <h2 id="results-title" tabindex="-1">Daftar iklan</h2>
+            <p id="status" role="status">Memuat iklan…</p>
+            <div id="empty-inventory" class="empty-inventory" hidden>
+              <p>Tambahkan mobil atau motor agar muncul di katalog pembeli.</p>
+              <button id="empty-add" type="button" class="primary">Pasang iklan pertama</button>
+            </div>
+            <button id="retry" hidden>Muat ulang iklan</button>
+            <div id="listings" class="listings"></div>
+          </section>
+        </div>
+        <section class="favorite-brands" aria-labelledby="favorite-brands-title">
+          <div class="brand-heading">
+            <h2 id="favorite-brands-title">Merek Mobil Favorit</h2>
+            <div class="brand-controls" aria-label="Navigasi merek mobil" role="group">
+              <button id="brand-prev" type="button" aria-label="Merek sebelumnya">‹</button>
+              <span id="brand-position" role="status"></span>
+              <button id="brand-next" type="button" aria-label="Merek berikutnya">›</button>
+            </div>
+          </div>
+          <div class="brand-tiles" tabindex="0" aria-label="Kartu merek mobil" aria-describedby="brand-picker-help">
+            <button type="button" data-brand=""><span aria-hidden="true">▦</span>Lihat semua</button>
+          </div>
+          <p id="brand-picker-help">Klik merek mana saja untuk melihat iklannya.</p>
+        </section>
+        <div class="customer-info">
+          <section class="buyer-faq" aria-labelledby="buyer-faq-title">
+            <h2 id="buyer-faq-title">Pertanyaan yang sering diajukan</h2>
+            <details>
+              <summary>Kendaraan apa saja yang tersedia?</summary>
+              <p>Katalog memuat iklan mobil dan motor, baru maupun bekas. Gunakan filter kategori, kondisi, dan tahun, atau cari merek, model, dan kota lewat kolom di navbar.</p>
+            </details>
+            <details>
+              <summary>Bagaimana cara mengajukan pembelian?</summary>
+              <p>Buka <strong>Detail</strong>, pilih <strong>Ajukan pembelian</strong>, lalu pilih cara bayar yang tersedia dan kirim pesan ke penjual. Lo bisa cek tanggapannya di <strong>Pembelian &amp; janji temu</strong>.</p>
+            </details>
+            <details>
+              <summary>Apakah semua kendaraan bisa dibeli secara kredit?</summary>
+              <p>Kredit tersedia untuk iklan berlabel <strong>Cash &amp; kredit</strong>. Di halaman detail iklan tersebut, lo bisa pakai <strong>Simulasi cicilan</strong> untuk menghitung estimasi dari uang muka, tenor, dan bunga flat tahunan.</p>
+            </details>
+            <details>
+              <summary>Bisa lihat kendaraan atau test drive dulu?</summary>
+              <p>Bisa. Pilih <strong>Ajukan janji temu</strong> di detail iklan, lalu pilih tujuan dan usulkan jadwal dalam WIB. Jadwal berlaku setelah dikonfirmasi penjual.</p>
+            </details>
+            <details>
+              <summary>Apa artinya kalau kartu kendaraan bertuliskan TERJUAL?</summary>
+              <p>Penjual sudah menutup iklan untuk pengajuan baru. Detail dan foto masih bisa dilihat. Cari iklan lain untuk mengajukan pembelian atau janji temu.</p>
+            </details>
+          </section>
+          <section class="buyer-guide" aria-labelledby="buyer-guide-title">
+            <h2 id="buyer-guide-title">Panduan sebelum beli kendaraan</h2>
+            <p>Mulai dari membandingkan harga dan kondisi di katalog. Kalau sudah menemukan pilihan yang cocok, jadwalkan pengecekan langsung sebelum menyepakati pembelian.</p>
+            <details>
+              <summary>Lihat panduan lengkap</summary>
+              <ul>
+                <li>Cocokkan foto dan deskripsi dengan kondisi kendaraan saat ketemu penjual.</li>
+                <li>Tanyakan riwayat servis dan periksa dokumen kendaraan sebelum mengambil keputusan.</li>
+                <li>Kalau memilih kredit, minta rincian uang muka, cicilan, tenor, dan biaya tambahan dari penjual atau penyedia pembiayaan.</li>
+                <li>Cek status pembelian dan jadwal yang sudah dikonfirmasi di menu <strong>Pembelian &amp; janji temu</strong>.</li>
+              </ul>
+            </details>
+          </section>
+        </div>
+      </div>
+    </main>
+    <main id="login-page" hidden>
+      <section id="role-block" hidden>
+        <h1 id="role-block-title">Akun berbeda diperlukan</h1>
+        <p id="role-block-message"></p>
+        <a id="role-home" href="/">Kembali ke halaman akun</a>
+      </section>
+      <form id="login-form">
+        <h1 id="login-title">Masuk sebagai penjual</h1>
+        <p id="login-copy">Gunakan akun Garasi Kota untuk mengelola iklan lo.</p>
+        <label><span id="login-identifier">Username atau email</span> <input type="text" name="email" autocomplete="username" autocapitalize="none" maxlength="254" required /></label>
+        <label>Kata sandi <input type="password" name="password" autocomplete="current-password" maxlength="128" required /></label>
+        <p class="error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="submit" value="login" class="primary">Masuk</button>
+          <button id="register-button" type="submit" value="register">Buat akun penjual</button>
+        </div>
+      </form>
+    </main>
+    <main id="publish-page" hidden>
+      <div class="publish-heading">
+        <a href="/?mode=penjual#results-title">Kembali ke dashboard</a>
+        <h1>Pasang iklan kendaraan</h1>
+        <p>Isi informasi yang akan dilihat pembeli di katalog Garasi Kota.</p>
+      </div>
+      <div class="publish-layout">
+        <div id="publish-form"></div>
+        <aside class="publish-preview" aria-labelledby="preview-heading">
+          <h2 id="preview-heading">Pratinjau iklan</h2>
+          <article>
+            <img id="preview-photo" class="listing-photo" width="640" height="400" alt="Pratinjau foto kendaraan" hidden />
+            <p class="spec" id="preview-spec"></p>
+            <h3 id="preview-name">Merek dan model kendaraan</h3>
+            <p class="price" id="preview-price">Harga belum diisi</p>
+            <p class="description" id="preview-description" hidden></p>
+          </article>
+        </aside>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <a class="wordmark" href="/" aria-label="Garasi Kota, katalog kendaraan">Garasi <span>Kota</span></a>
+          <p>Jual beli mobil dan motor baru atau bekas.</p>
+        </div>
+        <nav aria-label="Navigasi footer">
+          <a id="footer-catalog" href="/">Katalog kendaraan</a>
+          <a id="footer-seller" href="/?mode=penjual">Dashboard penjual</a>
+          <a id="footer-publish" href="/?mode=penjual&amp;page=pasang-iklan">Pasang iklan</a>
+        </nav>
+        <button id="backdrop-motion" type="button" hidden>Jeda animasi latar</button>
+      </div>
+    </footer>
+    <dialog id="editor" aria-labelledby="editor-title">
+      <form id="vehicle">
+        <h2 id="editor-title">Pasang iklan</h2>
+        <fieldset>
+        <legend>Informasi kendaraan</legend>
+        <div class="fields">
+          <label
+            >Kategori
+            <select name="category" required>
+              <option value="">Pilih kategori</option>
+              <option>Mobil</option>
+              <option>Motor</option>
+            </select></label
+          >
+          <label
+            >Kondisi
+            <select name="condition" required>
+              <option value="">Pilih kondisi</option>
+              <option>Baru</option>
+              <option>Bekas</option>
+            </select></label
+          >
+          <label id="car-brand-field" hidden>Merek mobil
+            <select id="car-brand" disabled>
+              <option value="">Pilih merek mobil</option>
+              <option value="__other">Merek lainnya</option>
+            </select>
+          </label>
+          <label id="manual-brand-field"><span id="manual-brand-label">Merek</span>
+            <input name="brand" maxlength="80" required />
+          </label>
+          <label>Model <input name="model" maxlength="80" required /></label>
+          <label>Tahun keluaran <input name="year" type="number" min="1886" step="1" required /></label>
+        </div>
+        <fieldset class="photo-fields">
+          <legend>Foto kendaraan</legend>
+          <small id="photo-help">Isi minimal 3 dari 5 slot. Format JPG, PNG, atau WebP, maksimal 3 MB per foto.</small>
+          <div id="photo-inputs"></div>
+          <p id="photo-notice" class="error" role="status" hidden></p>
+          <div id="photo-previews" class="photo-previews" role="group" aria-label="Pratinjau foto kendaraan" hidden></div>
+        </fieldset>
+        </fieldset>
+        <fieldset>
+        <legend>Detail iklan</legend>
+        <div class="fields">
+          <label
+            >Harga (Rp)
+            <input
+              name="price"
+              type="number"
+              min="1"
+              max="9007199254740991"
+              step="1"
+              required
+          /></label>
+          <label>Kota <input name="city" maxlength="80" required /></label>
+          <label>Cara pembayaran
+            <select name="payment" required>
+              <option value="">Pilih cara pembayaran</option>
+              <option value="cash">Cash saja</option>
+              <option value="cash-credit">Cash &amp; kredit</option>
+            </select>
+          </label>
+        </div>
+        <label
+          >Deskripsi
+          <textarea name="description" rows="4" maxlength="1500" aria-describedby="description-help"></textarea>
+        </label>
+        <small id="description-help">Opsional. Cantumkan tahun, kilometer, atau kondisi kendaraan.</small>
+        </fieldset>
+        <p class="error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" data-close>Batal</button
+          ><button type="submit" class="primary">Simpan iklan</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="detail" aria-labelledby="detail-title">
+      <header class="detail-header">
+        <div>
+          <h2 id="detail-title"></h2>
+          <p class="spec" id="detail-spec"></p>
+          <p id="detail-price" class="price"></p>
+        </div>
+        <button type="button" data-close autofocus>Tutup</button>
+      </header>
+      <div id="detail-viewer" hidden>
+        <div class="detail-tools" role="group" aria-label="Kontrol zoom foto">
+          <button id="zoom-out" type="button" aria-label="Perkecil foto">−</button>
+          <button id="zoom-reset" type="button" aria-label="Kembalikan ukuran foto">100%</button>
+          <button id="zoom-in" type="button" aria-label="Perbesar foto">+</button>
+          <span id="detail-pan-help" hidden>Klik-tahan dan geser foto, atau gulir area foto.</span>
+        </div>
+        <div id="detail-stage" class="detail-stage" tabindex="0" role="region" aria-label="Foto kendaraan">
+          <img id="detail-photo" width="640" height="400" alt="" draggable="false" hidden />
+        </div>
+        <div id="detail-gallery" class="detail-gallery" role="group" aria-label="Pilih foto kendaraan"></div>
+      </div>
+      <p id="detail-description" class="description"></p>
+      <div class="actions">
+        <button id="buy-vehicle" type="button" class="primary" hidden>Ajukan pembelian</button>
+        <button id="book-vehicle" type="button" hidden>Ajukan janji temu</button>
+        <button id="simulate-credit" type="button" hidden>Simulasi cicilan</button>
+      </div>
+    </dialog>
+    <dialog id="purchase-dialog" aria-labelledby="purchase-title">
+      <form id="purchase-form">
+        <h2 id="purchase-title">Ajukan pembelian</h2>
+        <p id="purchase-vehicle"></p>
+        <label id="purchase-payment">Cara bayar
+          <select name="payment"><option value="cash">Cash</option><option value="credit">Kredit</option></select>
+        </label>
+        <fieldset id="appointment-fields" disabled hidden>
+          <legend>Jadwal yang diusulkan</legend>
+          <label>Tujuan <select name="purpose">
+            <option value="view">Lihat kendaraan</option>
+            <option value="test-drive">Test drive</option>
+            <option value="inspection">Pengecekan kendaraan</option>
+          </select></label>
+          <label>Tanggal dan jam (WIB) <input type="datetime-local" name="scheduledAt" required /></label>
+        </fieldset>
+        <label>Pesan untuk penjual <textarea name="note" maxlength="500" rows="3" placeholder="Opsional, misalnya waktu untuk melihat kendaraan"></textarea></label>
+        <p id="purchase-help">Pengajuan ini dikirim ke penjual. Belum ada pembayaran yang ditagihkan.</p>
+        <p class="error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" data-close>Batal</button>
+          <button type="submit" class="primary">Kirim pengajuan</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="credit-dialog" aria-labelledby="credit-title">
+      <form id="credit-form">
+        <h2 id="credit-title">Simulasi cicilan</h2>
+        <p id="credit-price"></p>
+        <label>Uang muka (Rp) <input name="down" type="number" min="0" step="1" required /></label>
+        <label>Tenor (bulan) <input name="months" type="number" min="1" max="120" value="36" step="1" required /></label>
+        <label>Bunga flat per tahun (%) <input name="rate" type="number" min="0" max="100" step="0.01" placeholder="Isi sesuai penawaran pembiayaan" required /></label>
+        <p>Estimasi menggunakan bunga flat, di luar biaya administrasi dan asuransi.</p>
+        <p id="credit-result" role="status"></p>
+        <div class="actions"><button type="button" data-close>Tutup</button><button type="submit" class="primary">Hitung cicilan</button></div>
+      </form>
+    </dialog>
+    <dialog id="purchase-history-dialog" aria-labelledby="purchase-history-title">
+      <h2 id="purchase-history-title">Pembelian &amp; janji temu</h2>
+      <p id="purchase-status" role="status"></p>
+      <div id="purchase-list"></div>
+      <div class="actions"><button type="button" data-close>Tutup</button></div>
+    </dialog>
+    <dialog id="removal" aria-labelledby="removal-title">
+      <form id="delete-form">
+        <h2 id="removal-title">Hapus iklan?</h2>
+        <p id="removal-summary"></p>
+        <p class="error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" autofocus data-close>Batal</button
+          ><button type="submit" class="danger">Hapus iklan</button>
+        </div>
+      </form>
+    </dialog>
+    <template id="card">
+      <article>
+        <p class="sold-tape" hidden><strong>Terjual</strong></p>
+        <div class="listing-identity">
+          <img class="listing-photo" width="640" height="400" alt="" loading="lazy" hidden />
+          <h3></h3>
+          <p class="spec"></p>
+        </div>
+        <p class="price"></p>
+        <div class="actions">
+          <button type="button" data-action="detail">Detail</button>
+          <button type="button" data-action="edit" hidden>Edit</button>
+          <button type="button" data-action="sold" hidden>Tandai terjual</button>
+          <button type="button" data-action="delete" hidden>Hapus</button>
+        </div>
+      </article>
+    </template>
+  </body>
+</html>
