@@ -1259,11 +1259,6 @@ body:not(.seller) .seller-search,
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-
-  ::view-transition-old(root) { animation: page-exit 140ms ease both; }
-  ::view-transition-new(root) { animation: page-enter 250ms var(--motion-ease) both; }
-
   #workspace:not([hidden]), #login-page:not([hidden]), #publish-page:not([hidden]) {
     animation: page-enter var(--motion-panel) var(--motion-ease) both;
   }
@@ -1328,7 +1323,6 @@ body:not(.seller) .seller-search,
 }
 
 @keyframes page-enter { from { opacity: 0; } }
-@keyframes page-exit { to { opacity: 0; } }
 @keyframes item-enter { from { opacity: 0; translate: 0 .35rem; } }
 
 .site-loading {
@@ -1353,3 +1347,60 @@ body:not(.seller) .seller-search,
 @media (prefers-reduced-motion: no-preference) {
   .site-loading .wordmark { animation: item-enter 190ms var(--motion-ease) both; }
 }
+
+#flow-page, .seller #flow-page {
+  display: block;
+  min-height: auto;
+  margin-bottom: 1.5rem;
+  padding-block: clamp(1rem, 3vw, 2rem) 1.5rem;
+}
+#flow-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent);
+  font-weight: 650;
+}
+#flow-title {
+  margin: .25rem 0 1.2rem;
+  font: italic 900 clamp(1.8rem, 5vw, 3.5rem)/1.05 system-ui, sans-serif;
+  letter-spacing: -.045em;
+}
+.flow-panel, #flow-error {
+  border: 1px solid var(--border);
+  border-top: .22rem solid var(--accent);
+  border-radius: var(--corner-panel);
+  background: var(--panel);
+  padding: clamp(1rem, 3vw, 1.6rem);
+}
+.flow-panel:not(#detail) { max-width: 54rem; }
+#flow-page #detail { width: 100%; max-height: none; }
+.flow-panel .actions { margin-top: 1rem; }
+#register-button {
+  display: inline-flex;
+  align-items: center;
+  padding: .4rem .75rem;
+  min-height: 2.75rem;
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #flow-page:not([hidden]) { animation: page-enter var(--motion-panel) var(--motion-ease) both; }
+}
+
+.purchase-contact {
+  min-width: 0;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+  border-radius: var(--corner-control);
+}
+.purchase-contact small { color: var(--quiet); }
+.purchase-contact-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .25rem .85rem;
+  padding: .65rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--corner-control);
+}
+.purchase-contact-summary dt { font-weight: 700; }
+.purchase-contact-summary dd { margin: 0; overflow-wrap: anywhere; }

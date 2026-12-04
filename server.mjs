@@ -100,6 +100,8 @@ db.exec(`
     price INTEGER NOT NULL,
     payment TEXT NOT NULL CHECK(payment IN ('cash', 'credit')),
     note TEXT NOT NULL,
+    contact_name TEXT,
+    contact_phone TEXT,
     status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'accepted', 'declined'))
   ) STRICT;
   CREATE UNIQUE INDEX IF NOT EXISTS purchase_request_open
@@ -113,9 +115,17 @@ db.exec(`
     purpose TEXT NOT NULL CHECK(purpose IN ('view', 'test-drive', 'inspection')),
     scheduled_at TEXT NOT NULL,
     note TEXT NOT NULL,
+    contact_name TEXT,
+    contact_phone TEXT,
     status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'accepted', 'declined'))
   ) STRICT;
 `);
+for (const table of ['purchase_requests', 'vehicle_appointments']) {
+  const fields = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name));
+  for (const field of ['contact_name', 'contact_phone']) {
+    if (!fields.has(field)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${field} TEXT`);
+  }
+}
 
 function json(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -235,15 +245,24 @@ function uploadedPhotos(input) {
   return uploads;
 }
 
+function contactFields(input) {
+  const name = typeof input?.contactName === 'string' ? input.contactName.trim() : '';
+  const phone = typeof input?.contactPhone === 'string' ? input.contactPhone.trim().replace(/[\s().-]/g, '') : '';
+  if (name.length < 2 || name.length > 80 || /[\x00-\x1f\x7f]/.test(name) || !/^\+?\d{8,15}$/.test(phone)) return null;
+  return [name, phone];
+}
+
 async function purchases(req, res, account, id) {
   if (!account) return json(res, 401, { error: 'Masuk untuk mengakses pengajuan.' });
   if (req.method === 'GET' && id === null) {
     const ownerColumn = account.role === 'seller' ? 'seller_id' : 'customer_id';
-    return json(res, 200, db.prepare(`SELECT id, vehicle, price, payment, note, status
+    return json(res, 200, db.prepare(`SELECT id, vehicle, price, payment, note, status, contact_name, contact_phone
       FROM purchase_requests WHERE ${ownerColumn} = ? ORDER BY id DESC`).all(account.id));
   }
   if (req.method === 'POST' && id === null && account.role === 'customer') {
     const input = await readJson(req);
+    const contact = contactFields(input);
+    if (!contact) return json(res, 400, { error: 'Isi nama lengkap dan nomor WhatsApp/HP yang valid.' });
     const note = typeof input?.note === 'string' ? input.note.trim() : '';
     if (!Number.isSafeInteger(input?.listingId) || !['cash', 'credit'].includes(input?.payment) || note.length > 500) {
       return json(res, 400, { error: 'Periksa kendaraan, metode pembayaran, dan pesan.' });
@@ -255,9 +274,9 @@ async function purchases(req, res, account, id) {
       return json(res, 400, { error: 'Kendaraan ini hanya menerima pembayaran cash.' });
     }
     const result = db.prepare(`INSERT INTO purchase_requests
-      (listing_id, seller_id, customer_id, vehicle, price, payment, note) VALUES (?, ?, ?, ?, ?, ?, ?)
+      (listing_id, seller_id, customer_id, vehicle, price, payment, note, contact_name, contact_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(customer_id, listing_id) WHERE status IN ('pending', 'accepted') DO NOTHING`)
-      .run(input.listingId, listing.owner_id, account.id, listing.brand + ' ' + listing.model, listing.price, input.payment, note);
+      .run(input.listingId, listing.owner_id, account.id, listing.brand + ' ' + listing.model, listing.price, input.payment, note, ...contact);
     if (!result.changes) return json(res, 409, { error: 'Lo sudah punya pengajuan aktif untuk kendaraan ini.' });
     return json(res, 201, { id: result.lastInsertRowid });
   }
@@ -275,11 +294,13 @@ async function appointments(req, res, account, id) {
   if (!account) return json(res, 401, { error: 'Masuk untuk mengakses janji temu.' });
   if (req.method === 'GET' && id === null) {
     const column = account.role === 'seller' ? 'seller_id' : 'customer_id';
-    return json(res, 200, db.prepare(`SELECT id, vehicle, purpose, scheduled_at, note, status
+    return json(res, 200, db.prepare(`SELECT id, vehicle, purpose, scheduled_at, note, status, contact_name, contact_phone
       FROM vehicle_appointments WHERE ${column} = ? ORDER BY id DESC`).all(account.id));
   }
   if (req.method === 'POST' && id === null && account.role === 'customer') {
     const input = await readJson(req);
+    const contact = contactFields(input);
+    if (!contact) return json(res, 400, { error: 'Isi nama lengkap dan nomor WhatsApp/HP yang valid.' });
     const time = typeof input?.scheduledAt === 'string' ? input.scheduledAt : '';
     const instant = Date.parse(time + '+07:00');
     const note = typeof input?.note === 'string' ? input.note.trim() : '';
@@ -294,8 +315,8 @@ async function appointments(req, res, account, id) {
       .get(input.listingId, account.id, time);
     if (duplicate) return json(res, 409, { error: 'Lo sudah mengajukan jadwal ini.' });
     const result = db.prepare(`INSERT INTO vehicle_appointments
-      (listing_id, seller_id, customer_id, vehicle, purpose, scheduled_at, note) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .run(input.listingId, listing.owner_id, account.id, listing.brand + ' ' + listing.model, input.purpose, time, note);
+      (listing_id, seller_id, customer_id, vehicle, purpose, scheduled_at, note, contact_name, contact_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(input.listingId, listing.owner_id, account.id, listing.brand + ' ' + listing.model, input.purpose, time, note, ...contact);
     return json(res, 201, { id: result.lastInsertRowid });
   }
   if (req.method === 'PATCH' && id !== null && account.role === 'seller') {

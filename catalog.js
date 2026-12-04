@@ -119,17 +119,28 @@ carBrand.addEventListener('input', syncBrandFields);
 const priceFormat = new Intl.NumberFormat('id-ID');
 const params = new URLSearchParams(location.search);
 const sellerMode = params.get('mode') === 'penjual';
+const page = params.get('page') ?? '';
+const registering = page === 'daftar';
 const activeSearch = byId(sellerMode ? 'query' : 'navbar-query');
 const yearFilter = byId('filter-year');
 const pageRole = sellerMode ? 'seller' : 'customer';
 const categoryShortcuts = document.querySelectorAll('[data-category]');
 const publishing = sellerMode && params.get('page') === 'pasang-iklan';
 const dashboardUrl = '/?mode=penjual#results-title';
+const homeUrl = sellerMode ? dashboardUrl : '/';
 const purchaseDialog = byId('purchase-dialog');
 const purchaseHistory = byId('purchase-history-dialog');
 const purchaseForm = byId('purchase-form');
 const purchaseApi = '/api/purchases';
 const appointmentApi = '/api/appointments';
+const listingPages = new Set(['detail', 'edit-iklan', 'hapus-iklan', 'beli', 'janji-temu', 'simulasi-cicilan']);
+const flowUrl = (name, id, slot) => {
+  const search = new URLSearchParams({ page: name });
+  if (sellerMode) search.set('mode', 'penjual');
+  if (id !== undefined) search.set('id', id);
+  if (slot !== undefined) search.set('foto', slot);
+  return '/?' + search;
+};
 let appointmentMode = false;
 let purchaseVehicle;
 let records = [];
@@ -435,6 +446,26 @@ function showError(dialog, message = '') {
 }
 
 function openRecord(action, record, selectedSlot) {
+  const routes = { detail: 'detail', edit: 'edit-iklan', delete: 'hapus-iklan' };
+  navigateWithLoading(flowUrl(routes[action], record.id, selectedSlot));
+}
+
+function showFlow(panel, title, back = homeUrl) {
+  const flow = byId('flow-page');
+  byId('flow-title').textContent = title;
+  byId('flow-error').hidden = true;
+  const backLink = byId('flow-back');
+  backLink.href = back;
+  backLink.textContent = 'Kembali';
+  if (panel) {
+    flow.append(panel);
+    panel.hidden = false;
+  }
+  document.title = title + ' | Garasi Kota';
+  flow.hidden = false;
+}
+
+function populateRecord(action, record, selectedSlot) {
   if (action === 'detail') {
     purchaseVehicle = record;
     byId('buy-vehicle').hidden = sellerMode || !record.can_purchase;
@@ -446,14 +477,12 @@ function openRecord(action, record, selectedSlot) {
     byId('detail-price').textContent = displayPrice(record);
     byId('detail-description').textContent = record.description;
     byId('detail-description').hidden = !record.description;
-    detail.showModal();
     return;
   }
   activeId = record?.id ?? null;
   if (action === 'delete') {
     showError(removal);
     byId('removal-summary').textContent = nameOf(record);
-    removal.showModal();
     return;
   }
   form.reset();
@@ -474,7 +503,6 @@ function openRecord(action, record, selectedSlot) {
   syncBrandFields();
   showError(editor);
   byId('editor-title').textContent = record ? 'Edit iklan' : 'Pasang iklan';
-  editor.showModal();
 }
 
 function openPurchaseForm(forAppointment) {
@@ -491,19 +519,18 @@ function openPurchaseForm(forAppointment) {
   credit.disabled = credit.hidden;
   byId('purchase-vehicle').textContent = nameOf(purchaseVehicle) + ' · ' + displayPrice(purchaseVehicle);
   showError(purchaseForm);
-  purchaseDialog.showModal();
 }
-byId('buy-vehicle').addEventListener('click', () => openPurchaseForm(false));
-byId('book-vehicle').addEventListener('click', () => openPurchaseForm(true));
+byId('buy-vehicle').addEventListener('click', () => navigateWithLoading(flowUrl('beli', purchaseVehicle.id)));
+byId('book-vehicle').addEventListener('click', () => navigateWithLoading(flowUrl('janji-temu', purchaseVehicle.id)));
 
 const creditForm = byId('credit-form');
-byId('simulate-credit').addEventListener('click', () => {
+byId('simulate-credit').addEventListener('click', () => navigateWithLoading(flowUrl('simulasi-cicilan', purchaseVehicle.id)));
+function prepareCredit() {
   creditForm.reset();
   creditForm.elements.down.max = purchaseVehicle.price;
   byId('credit-price').textContent = 'Harga kendaraan: ' + displayPrice(purchaseVehicle);
   byId('credit-result').textContent = '';
-  byId('credit-dialog').showModal();
-});
+}
 creditForm.addEventListener('submit', event => {
   event.preventDefault();
   const { down, months, rate } = Object.fromEntries(new FormData(creditForm));
@@ -523,19 +550,12 @@ purchaseForm.addEventListener('submit', async event => {
   try {
     const fields = Object.fromEntries(new FormData(purchaseForm));
     await request('', 'POST', { ...fields, listingId: purchaseVehicle.id }, appointmentMode ? appointmentApi : purchaseApi);
-    purchaseDialog.close();
-    detail.close();
-    purchaseHistory.showModal();
-    await loadPurchases('Pengajuan berhasil dikirim.');
+    navigateWithLoading(flowUrl('riwayat') + '&status=terkirim');
   } catch (error) {
     showError(purchaseForm, error.message);
   } finally {
     submit.disabled = cancel.disabled = false;
   }
-});
-
-purchaseDialog.addEventListener('cancel', event => {
-  if (purchaseForm.querySelector('[type=submit]').disabled) event.preventDefault();
 });
 
 async function loadPurchases(message = '') {
@@ -559,6 +579,18 @@ async function loadPurchases(message = '') {
         : [displayPrice(row), row.payment === 'cash' ? 'Cash' : 'Kredit'];
       summary.textContent = [...description, labels[row.status]].join(' · ');
       entry.append(title, summary);
+      if (row.contact_name && row.contact_phone) {
+        const contact = document.createElement('dl');
+        contact.className = 'purchase-contact-summary';
+        for (const [label, value] of [['Nama customer', row.contact_name], ['WhatsApp atau HP', row.contact_phone]]) {
+          const term = document.createElement('dt');
+          const detail = document.createElement('dd');
+          term.textContent = label;
+          detail.textContent = value;
+          contact.append(term, detail);
+        }
+        entry.append(contact);
+      }
       if (row.note) {
         const note = document.createElement('p');
         note.className = 'description';
@@ -594,11 +626,10 @@ async function loadPurchases(message = '') {
 }
 
 byId('purchase-history').addEventListener('click', () => {
-  purchaseHistory.showModal();
-  loadPurchases();
+  navigateWithLoading(flowUrl('riwayat'));
 });
 
-async function save(event, container, operation, message) {
+async function save(event, container, operation, status) {
   event.preventDefault();
   const submit = event.submitter ?? container.querySelector('[type=submit]');
   const cancel = container.querySelector('[data-close]');
@@ -608,13 +639,7 @@ async function save(event, container, operation, message) {
   showError(container);
   try {
     await operation();
-    if (publishing) {
-      navigateWithLoading('/?mode=penjual&status=ditambahkan#results-title');
-      return;
-    }
-    container.close();
-    await load(message);
-    if (ready) byId('add').focus();
+    navigateWithLoading('/?mode=penjual&status=' + status + '#results-title');
   } catch (error) {
     showError(container, error instanceof TypeError ? 'Koneksi gagal. Coba lagi.' : error.message);
   } finally {
@@ -704,22 +729,16 @@ form.addEventListener('submit', event => {
     body.photos = await Promise.all(files.map(file => file ? readPhoto(file) : null));
     return request(editing ? '/' + activeId : '', editing ? 'PUT' : 'POST', body);
   },
-    editing ? 'Iklan diperbarui.' : 'Iklan ditambahkan.');
+    editing ? 'diperbarui' : 'ditambahkan');
 });
 
 deleteForm.addEventListener('submit', event =>
-  save(event, removal, () => request('/' + activeId, 'DELETE'), 'Iklan dihapus.')
+  save(event, removal, () => request('/' + activeId, 'DELETE'), 'dihapus')
 );
 
 for (const button of document.querySelectorAll('[data-close]')) {
   button.addEventListener('click', () => {
-    if (publishing && form.contains(button)) navigateWithLoading(dashboardUrl);
-    else button.closest('dialog').close();
-  });
-}
-for (const dialog of [editor, removal]) {
-  dialog.addEventListener('cancel', event => {
-    if (dialog.querySelector('[type=submit]')?.disabled) event.preventDefault();
+    navigateWithLoading(publishing ? dashboardUrl : byId('flow-back').href);
   });
 }
 for (const id of ['category', 'condition', 'filter-year']) {
@@ -845,12 +864,9 @@ for (const id of ['add', 'empty-add']) {
 }
 
 function showLogin(account) {
-  for (const dialog of [editor, removal]) {
-    if (dialog.open) dialog.close();
-  }
+  byId('flow-page').hidden = true;
   byId('workspace').hidden = true;
   byId('publish-page').hidden = true;
-  if (detail.open) detail.close();
   const blocked = Boolean(account);
   byId('seller-actions').hidden = !blocked;
   byId('catalog-search').hidden = true;
@@ -859,7 +875,7 @@ function showLogin(account) {
   byId('login-page').hidden = false;
   byId('role-block').hidden = !blocked;
   loginForm.hidden = blocked;
-  document.title = sellerMode ? 'Masuk Penjual | Garasi Kota' : 'Masuk Customer | Garasi Kota';
+  document.title = (registering ? 'Daftar ' : 'Masuk ') + (sellerMode ? 'Penjual' : 'Customer') + ' | Garasi Kota';
   if (blocked) {
     byId('role-block-message').textContent = sellerMode
       ? 'Lo sedang masuk sebagai customer. Klik Keluar sebelum masuk sebagai penjual.'
@@ -874,17 +890,29 @@ if (!sellerMode) {
   byId('login-title').textContent = 'Masuk sebagai customer';
   byId('login-copy').textContent = 'Masuk untuk melihat foto, harga, dan detail kendaraan.';
   byId('register-button').textContent = 'Buat akun customer';
+  byId('register-button').href = '/?page=daftar';
+}
+if (registering) {
+  byId('login-title').textContent = sellerMode ? 'Daftar akun penjual' : 'Daftar akun customer';
+  byId('login-copy').textContent = 'Gunakan email dan kata sandi minimal 8 karakter.';
+  byId('login-identifier').textContent = 'Email';
+  loginForm.elements.email.type = 'email';
+  loginForm.elements.password.minLength = 8;
+  loginForm.elements.password.autocomplete = 'new-password';
+  loginForm.querySelector('[type=submit]').textContent = 'Daftar';
+  byId('register-button').textContent = 'Kembali ke login';
+  byId('register-button').href = sellerMode ? '/?mode=penjual' : '/';
 }
 loginForm.addEventListener('submit', async event => {
   event.preventDefault();
-  const action = event.submitter?.value || 'login';
+  const action = registering ? 'register' : 'login';
   const buttons = loginForm.querySelectorAll('button');
   for (const button of buttons) button.disabled = true;
   showError(loginForm);
   try {
     const credentials = Object.fromEntries(new FormData(loginForm));
     await request('/' + action, 'POST', { ...credentials, role: pageRole }, '/api/auth');
-    navigateWithLoading(location.href, 1000);
+    navigateWithLoading(registering ? homeUrl : location.href, 1000);
   } catch (error) {
     showError(loginForm, error.message);
     for (const button of buttons) button.disabled = false;
@@ -926,6 +954,57 @@ function showPublishPage() {
   updatePreview();
 }
 
+async function showRequestedPage() {
+  if (page === 'riwayat') {
+    showFlow(purchaseHistory, 'Pembelian & janji temu');
+    await loadPurchases(params.get('status') === 'terkirim' ? 'Pengajuan berhasil dikirim.' : '');
+    return;
+  }
+  if (page === 'panduan' && !sellerMode) {
+    showFlow(document.querySelector('.customer-info'), 'Panduan pembeli');
+    return;
+  }
+  try {
+    if (!listingPages.has(page)) throw new Error('Halaman tidak ditemukan.');
+    const sellerOnly = page === 'edit-iklan' || page === 'hapus-iklan';
+    if (page !== 'detail' && sellerMode !== sellerOnly) throw new Error('Halaman ini tidak tersedia untuk akun lo.');
+    const id = Number(params.get('id'));
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error('Iklan tidak ditemukan.');
+    const record = sellerMode
+      ? (await request('?mine=1')).find(listing => listing.id === id)
+      : await request('/' + id);
+    if (!record) throw new Error('Iklan tidak ditemukan.');
+    const candidate = Number(params.get('foto'));
+    const slot = photoSlots(record).includes(candidate) ? candidate : undefined;
+    const back = flowUrl('detail', id, slot);
+    if (page === 'detail') {
+      populateRecord('detail', record, slot);
+      showFlow(detail, 'Detail kendaraan');
+    } else if (sellerOnly) {
+      const editing = page === 'edit-iklan';
+      populateRecord(editing ? 'edit' : 'delete', record);
+      showFlow(editing ? editor : removal, editing ? 'Edit iklan' : 'Konfirmasi hapus iklan');
+    } else if (page === 'simulasi-cicilan') {
+      if (record.sold || record.payment !== 'cash-credit') throw new Error('Simulasi kredit tidak tersedia untuk iklan ini.');
+      purchaseVehicle = record;
+      creditForm.elements.down.max = record.price;
+      byId('credit-price').textContent = 'Harga kendaraan: ' + displayPrice(record);
+      showFlow(byId('credit-dialog'), 'Simulasi cicilan', back);
+    } else {
+      if (!record.can_purchase) throw new Error('Pengajuan tidak tersedia untuk iklan ini.');
+      purchaseVehicle = record;
+      const booking = page === 'janji-temu';
+      openPurchaseForm(booking);
+      showFlow(purchaseDialog, booking ? 'Ajukan janji temu' : 'Ajukan pembelian', back);
+    }
+  } catch (error) {
+    if (!byId('login-page').hidden) return;
+    showFlow(null, 'Halaman tidak tersedia');
+    byId('flow-error').textContent = error.message;
+    byId('flow-error').hidden = false;
+  }
+}
+
 async function start() {
   byId('workspace').hidden = true;
   let account;
@@ -938,6 +1017,7 @@ async function start() {
   }
   byId('seller-link').hidden = sellerMode || Boolean(account);
   byId('footer-catalog').hidden = account?.role === 'seller';
+  byId('footer-guide').hidden = account?.role !== 'customer';
   byId('footer-seller').hidden = account?.role === 'customer';
   byId('footer-publish').hidden = account?.role === 'customer';
   for (const link of document.querySelectorAll('.wordmark')) {
@@ -948,12 +1028,14 @@ async function start() {
   if (!account || account.role !== pageRole) return showLogin(account);
   byId('login-page').hidden = true;
   byId('seller-actions').hidden = false;
-  byId('catalog-search').hidden = sellerMode;
+  byId('catalog-search').hidden = sellerMode || Boolean(page && page !== 'masuk' && !registering);
   byId('purchase-history').hidden = false;
   byId('add').hidden = !sellerMode || publishing;
   if (publishing) return showPublishPage();
+  if (page && page !== 'masuk' && !registering) return showRequestedPage();
   byId('workspace').hidden = false;
-  await load(sellerMode && params.get('status') === 'ditambahkan' ? 'Iklan ditambahkan.' : '');
+  const listingMessages = { ditambahkan: 'Iklan ditambahkan.', diperbarui: 'Iklan diperbarui.', dihapus: 'Iklan dihapus.' };
+  await load(sellerMode ? listingMessages[params.get('status')] || '' : '');
 }
 
 window.addEventListener('pageshow', event => {
